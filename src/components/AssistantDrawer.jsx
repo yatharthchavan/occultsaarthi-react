@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../context/AppContext";
 
-export default function AssistantDrawer({ isOpen, onClose }) {
+export default function AssistantDrawer({ isOpen, open, onClose }) {
   const { activePerson, askChartAssistant, language, t } = useApp();
+  const visible = Boolean(isOpen ?? open);
+
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [messages, setMessages] = useState(() => [
     {
       id: "welcome",
       role: "assistant",
-      text: `Namaste ${activePerson?.name || "Guest"}! Ask me anything about your birth chart (${activePerson?.dob || ""}), numerology numbers, career timing, or Vastu.`,
+      text: `Namaste ${activePerson?.name || "Guest"}! How can I help you with your birth chart (${activePerson?.dob || ""}), numerology numbers, career timing, or Vastu?`,
     },
   ]);
 
@@ -17,9 +19,20 @@ export default function AssistantDrawer({ isOpen, onClose }) {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, isLoading, isOpen]);
+  }, [messages, isLoading, visible]);
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (!visible) return;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        onClose?.();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [visible, onClose]);
+
+  if (!visible) return null;
 
   const handleSend = async (e) => {
     e?.preventDefault();
@@ -62,7 +75,8 @@ export default function AssistantDrawer({ isOpen, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs"
+      data-assistant-drawer="true"
+      className="fixed inset-0 z-[70] flex justify-end bg-black/70 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
@@ -73,7 +87,7 @@ export default function AssistantDrawer({ isOpen, onClose }) {
         <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
           <div>
             <h2 className="text-lg font-semibold text-amber-300">
-              {t("ask_anything") || "Ask Me Anything"}
+              {t("askAnything") || "Ask Me Anything"}
             </h2>
             <p className="text-xs text-slate-400">
               {activePerson?.name} • {activePerson?.dob} ({language})

@@ -402,7 +402,7 @@ export default function Reports() {
                   ✕
                 </button>
               </div>
-              <p className="mt-4 text-sm text-slate-300">How can I help you?</p>
+              <button type="button" data-open-assistant className="mt-4 rounded-xl bg-amber-500 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-amber-400">💬 How can I help you? Ask AI</button>
             </div>
           </div>
         </div>

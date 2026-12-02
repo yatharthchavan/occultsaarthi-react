@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AppProvider, useApp } from "./context/AppContext";
+import AssistantDrawer from "./components/AssistantDrawer";
 import AuthPage from "./pages/AuthPage";
 import AnalysisHub from "./pages/AnalysisHub";
 import NumerologyReport from "./pages/NumerologyReport";
@@ -39,6 +41,45 @@ function ProtectedRoute({ children }) {
 
 function AppRoutes() {
   const { isAuthenticated, activePerson } = useApp();
+  const [assistantOpen, setAssistantOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setAssistantOpen(false);
+    }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    const handleAssistantTrigger = (event) => {
+      if (!isAuthenticated) return;
+      const target = event.target.closest("button, [role='button'], [data-open-assistant]");
+      if (!target) return;
+      if (target.closest("[data-assistant-drawer='true']")) return;
+
+      const label = (target.textContent || "").toLowerCase();
+      if (
+        target.hasAttribute("data-open-assistant") ||
+        label.includes("ask anything") ||
+        label.includes("ask me anything") ||
+        label.includes("how can i help you")
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+
+        // Hide/close any legacy static/modal assistant panel on the underlying page
+        document.querySelectorAll("[data-legacy-assistant]").forEach((el) => {
+          if (el instanceof HTMLElement) {
+            el.style.display = "none";
+          }
+        });
+
+        setAssistantOpen(true);
+      }
+    };
+
+    document.addEventListener("click", handleAssistantTrigger, true);
+    return () => document.removeEventListener("click", handleAssistantTrigger, true);
+  }, [isAuthenticated]);
 
   return (
     <>
@@ -256,16 +297,24 @@ function AppRoutes() {
       </Routes>
 
       {isAuthenticated && (
-        <a
-          href="https://wa.me/919594713552"
-          target="_blank"
-          rel="noreferrer"
-          aria-label="WhatsApp Support"
-          className="fixed bottom-5 right-5 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500 text-xl text-white shadow-lg hover:bg-emerald-400"
-          title="Chat on WhatsApp"
-        >
-          💬
-        </a>
+        <>
+          <AssistantDrawer
+            isOpen={assistantOpen}
+            open={assistantOpen}
+            onClose={() => setAssistantOpen(false)}
+          />
+
+          <a
+            href="https://wa.me/919594713552"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="WhatsApp Support"
+            className="fixed bottom-5 right-5 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500 text-xl text-white shadow-lg hover:bg-emerald-400"
+            title="Chat on WhatsApp"
+          >
+            💬
+          </a>
+        </>
       )}
     </>
   );
