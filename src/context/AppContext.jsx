@@ -250,8 +250,28 @@ export function AppProvider({ children }) {
 
   const askChartAssistant = async (question) => {
     const fallbackReply = `Based on ${activePerson.name}'s chart (${activePerson.dob}), focus on steady timing, clear priorities, and balanced decisions for: "${question}".`;
+
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question,
+          person: activePerson,
+          language,
+        }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        if (data?.reply) return data.reply;
+      }
+    } catch {
+      // Fall through to OccultApi / local fallback
+    }
+
     const res = await OccultApi.askAssistant(
-      { question, person: activePerson },
+      { question, person: activePerson, language },
       { reply: fallbackReply }
     );
     return res?.reply || fallbackReply;
