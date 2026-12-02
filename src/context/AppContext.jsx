@@ -41,9 +41,9 @@ function getStoredAccounts() {
 }
 
 export function AppProvider({ children }) {
-  // Defaults to true so anyone opening the public URL can use the site directly
+  // Always requires explicit sign-in unless previously authenticated in this browser
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    return localStorage.getItem("occultsaarthi_auth") !== "false";
+    return localStorage.getItem("occultsaarthi_auth") === "true";
   });
   const [credits, setCredits] = useState(20);
   const [unreadNotifications, setUnreadNotifications] = useState(2);
