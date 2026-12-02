@@ -1,80 +1,132 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "../context/AppContext";
 
-export default function AssistantDrawer({ open, onClose }) {
-  const { activePerson, askChartAssistant } = useApp();
+export default function AssistantDrawer({ isOpen, onClose }) {
+  const { activePerson, askChartAssistant, language, t } = useApp();
   const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [messages, setMessages] = useState([
+  const [isLoading, setIsLoading] = useState(false);
+  const [messages, setMessages] = useState(() => [
     {
+      id: "welcome",
       role: "assistant",
-      text: `How can I help you with ${activePerson.name}'s chart today?`,
+      text: `Namaste ${activePerson?.name || "Guest"}! Ask me anything about your birth chart (${activePerson?.dob || ""}), numerology numbers, career timing, or Vastu.`,
     },
   ]);
 
-  if (!open) return null;
+  const bottomRef = useRef(null);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, isLoading, isOpen]);
+
+  if (!isOpen) return null;
 
   const handleSend = async (e) => {
-    e.preventDefault();
+    e?.preventDefault();
     const trimmed = input.trim();
-    if (!trimmed || loading) return;
+    if (!trimmed || isLoading) return;
 
-    setMessages((prev) => [...prev, { role: "user", text: trimmed }]);
+    const userMsg = {
+      id: `user-${Date.now()}`,
+      role: "user",
+      text: trimmed,
+    };
+
+    setMessages((prev) => [...prev, userMsg]);
     setInput("");
-    setLoading(true);
+    setIsLoading(true);
 
-    const reply = await askChartAssistant(trimmed);
-    setMessages((prev) => [...prev, { role: "assistant", text: reply }]);
-    setLoading(false);
+    try {
+      const replyText = await askChartAssistant(trimmed);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `ai-${Date.now()}`,
+          role: "assistant",
+          text: replyText,
+        },
+      ]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `err-${Date.now()}`,
+          role: "assistant",
+          text: "Unable to reach the assistant right now. Please try again in a moment.",
+        },
+      ]);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/60">
-      <div className="flex h-full w-full max-w-md flex-col justify-between border-l border-slate-800 bg-slate-900 p-5 text-slate-100">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs"
+      onClick={onClose}
+    >
+      <div
+        className="flex h-full w-full max-w-md flex-col border-l border-amber-500/20 bg-slate-950 text-slate-100 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
           <div>
-            <h3 className="font-bold text-amber-400">💬 Ask Me Anything</h3>
-            <p className="text-xs text-slate-400">Chart: {activePerson.name}</p>
+            <h2 className="text-lg font-semibold text-amber-300">
+              {t("ask_anything") || "Ask Me Anything"}
+            </h2>
+            <p className="text-xs text-slate-400">
+              {activePerson?.name} • {activePerson?.dob} ({language})
+            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded px-2 py-1 text-sm text-slate-400 hover:bg-slate-800"
+            className="rounded-lg border border-slate-700 px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-800"
           >
             ✕
           </button>
         </div>
 
-        <div className="my-4 flex-1 space-y-3 overflow-y-auto pr-1">
-          {messages.map((msg, idx) => (
+        {/* Messages */}
+        <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
+          {messages.map((msg) => (
             <div
-              key={idx}
-              className={`rounded-lg p-3 text-sm ${
+              key={msg.id}
+              className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
                 msg.role === "user"
-                  ? "ml-8 bg-amber-500 text-slate-950 font-medium"
-                  : "mr-6 border border-slate-800 bg-slate-950 text-slate-200"
+                  ? "ml-auto bg-amber-500 text-slate-950 font-medium"
+                  : "mr-auto border border-slate-800 bg-slate-900 text-slate-100"
               }`}
             >
               {msg.text}
             </div>
           ))}
-          {loading && (
-            <p className="text-xs text-slate-400">Thinking about your chart...</p>
+
+          {isLoading && (
+            <div className="mr-auto max-w-[75%] rounded-2xl border border-slate-800 bg-slate-900 px-4 py-3 text-sm text-amber-300 animate-pulse">
+              Reading your chart...
+            </div>
           )}
+          <div ref={bottomRef} />
         </div>
 
-        <form onSubmit={handleSend} className="flex gap-2 border-t border-slate-800 pt-3">
+        {/* Input Form */}
+        <form
+          onSubmit={handleSend}
+          className="flex items-center gap-2 border-t border-slate-800 p-4"
+        >
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask about career, dasha, lucky numbers..."
-            className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+            placeholder="Ask about career, marriage, numbers, Vastu..."
+            className="flex-1 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-amber-400 focus:outline-none"
           />
           <button
             type="submit"
-            disabled={loading}
-            className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:opacity-95 disabled:opacity-50"
+            disabled={isLoading || !input.trim()}
+            className="rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-amber-400 disabled:opacity-50"
           >
             Send
           </button>
